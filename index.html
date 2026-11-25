@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NedSurfcast</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+  <!-- Leaflet: the map library -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Plotly.js: the charting library -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>NedSurfcast wave forecast</h1>
+    <p id="meta">Loading forecast…</p>
+  </header>
+
+  <main>
+    <!-- Dropdown on the left, map on the right (stacked on small screens) -->
+    <section class="station-row">
+      <div class="station-picker">
+        <h2>Station</h2>
+        <label for="station-select">Select a station</label>
+        <select id="station-select"></select>
+        <p id="station-info"></p>
+        <p class="hint">Or click a station on the map.</p>
+      </div>
+      <div id="map"></div>
+    </section>
+
+    <section>
+      <h2>Wave partitions</h2>
+      <p class="hint">Times in UTC. Dir is the direction waves come from. "-" means no partition at that timestep. Scroll sideways for later times.</p>
+      <div id="partition-tables"></div>
+    </section>
+
+    <section>
+      <h2>Significant wave height (Hm0)</h2>
+      <div id="hm0-chart" class="chart"></div>
+    </section>
+  </main>
+
+  <!-- Popup with the energy spectrum, shown when hovering a time in the table -->
+  <div id="spectrum-popup" hidden>
+    <div id="spectrum-chart"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

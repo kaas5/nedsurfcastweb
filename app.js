@@ -1,0 +1,300 @@
+// ---------------------------------------------------------------
+// NedSurfcast: load the forecast JSON and draw charts per station
+// ---------------------------------------------------------------
+
+const FORECAST_URL = "forecast_latest.json";
+const DEFAULT_STATION = "HKZ Windpark Zuid"; // station shown when the page opens
+
+// Colors and line styles for the two models
+const MODELS = {
+  corrected: { label: "Corrected", color: "#0b6e99", dash: "solid" },
+  gfs:       { label: "GFS",       color: "#e07a1f", dash: "dash"  },
+};
+
+// Colors for Hm0 total and the period bands
+const BAND_COLORS = {
+  "total":  "#1d2733",
+  "T>10 s": "#6a3d9a",
+  "6-10 s": "#1f9e89",
+  "T<6 s":  "#b8b8b8",
+};
+
+let forecast = null; // the whole JSON file, filled in after loading
+
+// 1. Load the JSON file, then set up the page
+async function init() {
+  try {
+    const response = await fetch(FORECAST_URL);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    forecast = await response.json();
+  } catch (err) {
+    document.getElementById("meta").textContent =
+      "Could not load forecast: " + err.message +
+      " (open this page through a local web server, not by double-clicking the file)";
+    return;
+  }
+
+  showMetadata();
+  fillDropdown();
+  createMap();
+
+  // Start with the default station (fall back to the first one if not found)
+  const defaultIndex = forecast.stations.findIndex(
+    s => s.name.toLowerCase() === DEFAULT_STATION.toLowerCase()
+  );
+  const startIndex = defaultIndex >= 0 ? defaultIndex : 0;
+  document.getElementById("station-select").value = startIndex;
+  showStation(startIndex);
+}
+
+// ---- Map ----
+// Lat/lon in the file are degrees (WGS84). Leaflet takes degrees and
+// displays them on a Web Mercator (EPSG:3857) map, so no conversion needed.
+let map = null;
+let stationMarkers = []; // one marker per station, same order as forecast.stations
+
+const MARKER_STYLE   = { radius: 6,  color: "#0b4f6c", weight: 1, fillColor: "#5aa9c9", fillOpacity: 0.9 };
+const SELECTED_STYLE = { radius: 10, color: "#7a1f00", weight: 2, fillColor: "#e8590c", fillOpacity: 1 };
+
+function createMap() {
+  map = L.map("map");
+
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  }).addTo(map);
+
+  forecast.stations.forEach((station, index) => {
+    const marker = L.circleMarker([station.lat, station.lon], MARKER_STYLE)
+      .bindTooltip(station.name)
+      .addTo(map);
+    // Clicking a marker selects that station (and updates the dropdown)
+    marker.on("click", () => {
+      document.getElementById("station-select").value = index;
+      showStation(index);
+    });
+    stationMarkers.push(marker);
+  });
+
+  // Zoom so all stations are visible
+  const bounds = L.latLngBounds(forecast.stations.map(s => [s.lat, s.lon]));
+  map.fitBounds(bounds, { padding: [30, 30] });
+}
+
+function highlightStation(index) {
+  stationMarkers.forEach((marker, i) => {
+    if (i === index) {
+      marker.setStyle(SELECTED_STYLE).bringToFront();
+    } else {
+      marker.setStyle(MARKER_STYLE);
+    }
+  });
+}
+
+// 2. Show issue time, model name, etc. in the header
+function showMetadata() {
+  document.getElementById("meta").textContent =
+    `Issued ${formatTime(forecast.issue_time)} · model ${forecast.model} · created ${formatTime(forecast.created)}`;
+}
+
+// 3. Put all station names in the dropdown
+function fillDropdown() {
+  const select = document.getElementById("station-select");
+  forecast.stations.forEach((station, index) => {
+    const option = document.createElement("option");
+    option.value = index;
+    option.textContent = station.name;
+    select.appendChild(option);
+  });
+  select.addEventListener("change", () => showStation(Number(select.value)));
+}
+
+// 4. Draw everything for one station
+function showStation(index) {
+  const station = forecast.stations[index];
+  document.getElementById("station-info").textContent =
+    `${station.id} · ${station.lat.toFixed(3)}°N, ${station.lon.toFixed(3)}°E`;
+  highlightStation(index);
+  drawHm0Chart(station);
+  drawPartitionTables(station);
+}
+
+// Hm0 over time: total + period bands, for both models
+function drawHm0Chart(station) {
+  const times = station.forecast.map(step => plotTime(step.valid_time));
+  const traces = [];
+
+  for (const [modelKey, model] of Object.entries(MODELS)) {
+    for (const [band, color] of Object.entries(BAND_COLORS)) {
+      traces.push({
+        x: times,
+        y: station.forecast.map(step => step[modelKey]?.hm0?.[band] ?? null),
+        name: band === "total" ? `Hm0 total` : `Hm0 ${band}`,
+        legendgroup: modelKey,
+        legendgrouptitle: { text: model.label },
+        mode: "lines",
+        line: {
+          color: color,
+          dash: model.dash,
+          width: band === "total" ? 3 : 1.5,
+        },
+        hovertemplate: `${model.label} ${band}: %{y:.2f} m<extra></extra>`,
+      });
+    }
+  }
+
+  Plotly.react("hm0-chart", traces, baseLayout("Hm0 [m]"), { responsive: true });
+}
+
+// Partitions as tables: one table per model, one column per timestep
+const MAX_PARTITIONS = 3;
+
+// The 3 rows shown for each partition, and how to format each value
+const PARTITION_ROWS = [
+  { key: "hs",  label: "Hs [m]",   format: v => v.toFixed(2) },
+  { key: "tp",  label: "Tp [s]",   format: v => v.toFixed(1) },
+  { key: "dir", label: "Dir [°]",  format: v => `${Math.round(v)} ${directionArrow(v)}` },
+];
+
+// Small arrow showing where the waves travel to.
+// "dir" is the direction waves come FROM, so the arrow points dir + 180°.
+// The SVG arrow points up (north) by default and is rotated clockwise.
+function directionArrow(dirFrom) {
+  const towards = (dirFrom + 180) % 360;
+  return `<svg class="dir-arrow" viewBox="0 0 10 10" style="transform: rotate(${towards}deg)" ` +
+         `aria-label="towards ${Math.round(towards)}°"><path d="M5 0 L9 9 L5 7 L1 9 Z"/></svg>`;
+}
+
+function drawPartitionTables(station) {
+  // Both tables go in ONE scroll container, so one scrollbar moves both
+  let html = `<div class="table-scroll">`;
+
+  for (const [modelKey, model] of Object.entries(MODELS)) {
+    html += `<h3 class="model-title" style="color:${model.color}">${model.label}</h3>`;
+    html += `<table class="partition-table">`;
+
+    // Header row: one column per timestep
+    html += `<thead><tr><th class="sticky col1"></th><th class="sticky col2"></th>`;
+    station.forecast.forEach((step, stepIndex) => {
+      html += `<th class="time-cell" data-step="${stepIndex}">${formatColumnTime(step.valid_time)}` +
+              `<br><span class="lead">+${step.lead_hours}h</span></th>`;
+    });
+    html += `</tr></thead><tbody>`;
+
+    // 3 rows (hs, tp, dir) for each of the max 3 partitions
+    for (let i = 0; i < MAX_PARTITIONS; i++) {
+      PARTITION_ROWS.forEach((row, rowIndex) => {
+        const firstRow = rowIndex === 0;
+        html += `<tr class="${firstRow ? "partition-start" : ""}">`;
+        if (firstRow) {
+          html += `<th class="sticky col1" rowspan="${PARTITION_ROWS.length}">Partition ${i + 1}</th>`;
+        }
+        html += `<th class="sticky col2">${row.label}</th>`;
+
+        for (const step of station.forecast) {
+          const partition = step[modelKey]?.partitions?.[i];
+          const value = partition?.[row.key];
+          html += `<td>${value == null ? "-" : row.format(value)}</td>`;
+        }
+        html += `</tr>`;
+      });
+    }
+
+    html += `</tbody></table>`;
+  }
+  html += `</div>`;
+
+  document.getElementById("partition-tables").innerHTML = html;
+
+  // Hovering a time header shows the energy spectrum of that timestep
+  document.querySelectorAll("#partition-tables th.time-cell").forEach(cell => {
+    const stepIndex = Number(cell.dataset.step);
+    cell.addEventListener("mouseenter", e => showSpectrumPopup(station, stepIndex, e));
+    cell.addEventListener("mousemove", positionSpectrumPopup);
+    cell.addEventListener("mouseleave", hideSpectrumPopup);
+  });
+}
+
+// ---- Energy spectrum popup ----
+function showSpectrumPopup(station, stepIndex, event) {
+  const step = station.forecast[stepIndex];
+  const popup = document.getElementById("spectrum-popup");
+
+  const traces = Object.entries(MODELS)
+    .filter(([modelKey]) => step[modelKey]?.energy)
+    .map(([modelKey, model]) => ({
+      x: forecast.freq,
+      y: step[modelKey].energy,
+      name: model.label,
+      mode: "lines",
+      line: { color: model.color, dash: model.dash, width: 2 },
+    }));
+
+  const layout = {
+    title: { text: `${formatTime(step.valid_time)} (+${step.lead_hours}h)`, font: { size: 13 } },
+    margin: { t: 35, r: 10, b: 40, l: 50 },
+    xaxis: { title: `Frequency [${forecast.units.fp ?? "Hz"}]` },
+    yaxis: { title: `Energy [${forecast.units.energy}]`, rangemode: "tozero" },
+    legend: { x: 1, xanchor: "right", y: 1 },
+    showlegend: true,
+  };
+
+  popup.hidden = false; // must be visible before Plotly draws into it
+  positionSpectrumPopup(event);
+  Plotly.react("spectrum-chart", traces, layout, { staticPlot: true });
+}
+
+// Place the popup next to the mouse pointer, flipping it if it would leave the screen
+function positionSpectrumPopup(event) {
+  const popup = document.getElementById("spectrum-popup");
+  const offset = 15;
+  let left = event.clientX + offset;
+  let top = event.clientY + offset;
+
+  if (left + popup.offsetWidth > window.innerWidth) left = event.clientX - popup.offsetWidth - offset;
+  if (top + popup.offsetHeight > window.innerHeight) top = event.clientY - popup.offsetHeight - offset;
+
+  popup.style.left = `${Math.max(0, left)}px`;
+  popup.style.top = `${Math.max(0, top)}px`;
+}
+
+function hideSpectrumPopup() {
+  document.getElementById("spectrum-popup").hidden = true;
+}
+
+// "2026-11-25T03:00Z" -> "Wed 25 03:00"
+function formatColumnTime(isoString) {
+  const d = new Date(isoString.replace("Z", ":00Z"));
+  if (isNaN(d)) return isoString;
+  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return `${day}<br>${time}`;
+}
+
+// Shared chart layout
+function baseLayout(yTitle) {
+  return {
+    margin: { t: 10, r: 10, b: 50, l: 55 },
+    xaxis: { type: "date", title: "Valid time (UTC)" },
+    yaxis: { title: yTitle, rangemode: "tozero" },
+    hovermode: "closest",
+    legend: { orientation: "v" },
+  };
+}
+
+// "2026-11-25T00:00Z" -> "25 Nov 2026 00:00 UTC"
+function formatTime(isoString) {
+  const d = new Date(isoString.replace("Z", ":00Z"));
+  if (isNaN(d)) return isoString;
+  return d.toLocaleString("en-GB", {
+    day: "numeric", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", timeZone: "UTC",
+  }) + " UTC";
+}
+
+init();
+
+// Plotly wants times without the "Z"; all times in the file are UTC
+function plotTime(isoString) {
+  return isoString.replace("T", " ").replace("Z", "");
+}
