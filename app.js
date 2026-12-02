@@ -2,14 +2,25 @@
 // NedSurfcast: load the forecast JSON and draw charts per station
 // ---------------------------------------------------------------
 
-const FORECAST_URL = "forecast_latest.json";
-const DEFAULT_STATION = "HKZ Windpark Zuid"; // station shown when the page opens
+// This file is shared by index.html (latest forecast) and examples.html.
+// Each page calls loadForecast(url) to show a forecast file.
 
-// Colors and line styles for the two models
+const DEFAULT_STATION = "HKZ Windpark Zuid"; // station shown when a forecast opens
+
+// Colors and line styles per model. A model is only shown if the file contains it
+// ("measured" is only present in the example files).
 const MODELS = {
   corrected: { label: "Corrected", color: "#0b6e99", dash: "solid" },
   gfs:       { label: "GFS",       color: "#e07a1f", dash: "dash"  },
+  measured:  { label: "Measured",  color: "#2b2b2b", dash: "dot"   },
 };
+
+// The models from MODELS that actually have data for this station
+function modelsIn(station) {
+  return Object.entries(MODELS).filter(([modelKey]) =>
+    station.forecast.some(step => step[modelKey])
+  );
+}
 
 // Colors for Hm0 total and the period bands
 const BAND_COLORS = {
@@ -21,22 +32,23 @@ const BAND_COLORS = {
 
 let forecast = null; // the whole JSON file, filled in after loading
 
-// 1. Load the JSON file, then set up the page
-async function init() {
+// 1. Load a forecast JSON file, then (re)build the page. Can be called again
+//    to switch to another file.
+async function loadForecast(url) {
   try {
-    const response = await fetch(FORECAST_URL);
+    const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     forecast = await response.json();
   } catch (err) {
     document.getElementById("meta").textContent =
-      "Could not load forecast: " + err.message +
+      `Could not load ${url}: ${err.message}` +
       " (open this page through a local web server, not by double-clicking the file)";
     return;
   }
 
   showMetadata();
   fillDropdown();
-  createMap();
+  showStationsOnMap();
 
   // Start with the default station (fall back to the first one if not found)
   const defaultIndex = forecast.stations.findIndex(
@@ -56,13 +68,19 @@ let stationMarkers = []; // one marker per station, same order as forecast.stati
 const MARKER_STYLE   = { radius: 6,  color: "#0b4f6c", weight: 1, fillColor: "#5aa9c9", fillOpacity: 0.9 };
 const SELECTED_STYLE = { radius: 10, color: "#7a1f00", weight: 2, fillColor: "#e8590c", fillOpacity: 1 };
 
-function createMap() {
-  map = L.map("map");
+// (Re)draw the station markers. The map itself is only created the first time.
+function showStationsOnMap() {
+  if (!map) {
+    map = L.map("map");
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+  }
 
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
+  // Remove markers of a previously loaded file
+  stationMarkers.forEach(marker => marker.remove());
+  stationMarkers = [];
 
   forecast.stations.forEach((station, index) => {
     const marker = L.circleMarker([station.lat, station.lon], MARKER_STYLE)
@@ -78,7 +96,8 @@ function createMap() {
 
   // Zoom so all stations are visible
   const bounds = L.latLngBounds(forecast.stations.map(s => [s.lat, s.lon]));
-  map.fitBounds(bounds, { padding: [30, 30] });
+  // maxZoom keeps a file with a single station from zooming in all the way
+  map.fitBounds(bounds, { padding: [30, 30], maxZoom: 8 });
 }
 
 function highlightStation(index) {
@@ -100,13 +119,14 @@ function showMetadata() {
 // 3. Put all station names in the dropdown
 function fillDropdown() {
   const select = document.getElementById("station-select");
+  select.innerHTML = ""; // remove stations of a previously loaded file
   forecast.stations.forEach((station, index) => {
     const option = document.createElement("option");
     option.value = index;
     option.textContent = station.name;
     select.appendChild(option);
   });
-  select.addEventListener("change", () => showStation(Number(select.value)));
+  select.onchange = () => showStation(Number(select.value));
 }
 
 // 4. Draw everything for one station
@@ -124,7 +144,7 @@ function drawHm0Chart(station) {
   const times = station.forecast.map(step => plotTime(step.valid_time));
   const traces = [];
 
-  for (const [modelKey, model] of Object.entries(MODELS)) {
+  for (const [modelKey, model] of modelsIn(station)) {
     for (const [band, color] of Object.entries(BAND_COLORS)) {
       traces.push({
         x: times,
@@ -169,7 +189,7 @@ function drawPartitionTables(station) {
   // Both tables go in ONE scroll container, so one scrollbar moves both
   let html = `<div class="table-scroll">`;
 
-  for (const [modelKey, model] of Object.entries(MODELS)) {
+  for (const [modelKey, model] of modelsIn(station)) {
     html += `<h3 class="model-title" style="color:${model.color}">${model.label}</h3>`;
     html += `<table class="partition-table">`;
 
@@ -292,7 +312,6 @@ function formatTime(isoString) {
   }) + " UTC";
 }
 
-init();
 
 // Plotly wants times without the "Z"; all times in the file are UTC
 function plotTime(isoString) {

@@ -209,3 +209,102 @@ section h2 {
   width: 380px;
   height: 250px;
 }
+
+/* ---- Navigation between the pages ---- */
+header nav {
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+
+header nav a {
+  color: white;
+  opacity: 0.75;
+  text-decoration: none;
+  margin-right: 1rem;
+}
+
+header nav a:hover,
+header nav a.active {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+/* ---- Example picker (examples.html only) ---- */
+.example-picker select {
+  width: 100%;
+  max-width: 32rem;
+  margin-top: 0.3rem;
+}
+
+/* ---- Information page (information.html) ---- */
+.info-page section img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 0.75rem auto;
+}
+
+.info-page section p,
+.info-page section li {
+  line-height: 1.5;
+}
+
+.info-page section table {
+  border-collapse: collapse;
+  margin: 0.75rem auto;       /* auto left/right margins centre the table */
+}
+
+.info-page section th,
+.info-page section td {
+  border: 1px solid #dde3ea;
+  padding: 0.3rem 0.6rem;
+}
+
+/* Wide formulas scroll sideways instead of overflowing the card */
+.info-page mjx-container[display="true"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+}
+
+/* Citations and reference list */
+.info-page .cite a {
+  text-decoration: none;
+  color: #0b4f6c;
+}
+
+.info-page .cite a:hover {
+  text-decoration: underline;
+}
+
+.info-page .cite-missing {
+  color: #b3261e;
+  font-weight: 600;
+}
+
+.info-page ol.references li {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;    /* long DOIs wrap instead of overflowing */
+}
+
+.info-page ol.references li:target {
+  background: #fff6d6;        /* highlight the reference after clicking [n] */
+}
+
+/* Images with a caption: <figure><img ...><figcaption>...</figcaption></figure> */
+.info-page figure {
+  margin: 1rem 0;
+  text-align: center;
+}
+
+.info-page figure img {
+  margin: 0 auto 0.4rem;
+}
+
+.info-page figcaption {
+  color: #5a6b7b;
+  font-size: 0.9rem;
+  font-style: italic;
+  max-width: 40rem;
+  margin: 0 auto;
+}

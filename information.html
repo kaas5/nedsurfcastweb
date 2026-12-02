@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NedSurfcast information</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- marked.js: converts the Markdown text to HTML -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+  <!-- MathJax: typesets the LaTeX formulas. information.js starts it once the text is loaded -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [["$", "$"], ["\\(", "\\)"]],
+        displayMath: [["$$", "$$"], ["\\[", "\\]"]],
+        processEscapes: true,   // "\$" gives a normal dollar sign
+        tags: "ams"             // numbered equations, \label and \eqref
+      },
+      startup: { typeset: false }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+  <!-- citation.js: reads info/references.bib and formats the reference list -->
+  <script src="https://cdn.jsdelivr.net/npm/citation-js@0.9.0/build/citation.min.js"></script>
+</head>
+<body class="info-page">
+  <header>
+    <nav><a href="index.html">Latest forecast</a><a href="examples.html">Examples</a><a href="information.html" class="active">Information</a></nav>
+    <h1>About NedSurfcast</h1>
+    <p id="meta">Information about the model and the methods used.</p>
+  </header>
+
+  <!-- The content comes from info/information.md (see information.js) -->
+  <main>
+    <section><p class="hint">Loading…</p></section>
+  </main>
+
+  <script src="information.js"></script>
+</body>
+</html>

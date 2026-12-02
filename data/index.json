@@ -1,0 +1,122 @@
+{
+ "model": "cnn-hlf",
+ "n_eligible_cases": 3649,
+ "selection": ">= 20 scored lead times, mean measured Hm0 >= 0.5 m, one case per run",
+ "skill_distribution": {
+  "p10": -0.0274,
+  "median": 0.0853,
+  "p90": 0.2183
+ },
+ "cases": [
+  {
+   "file": "best_1_SGAT_20251204_00z.json",
+   "category": "best",
+   "rank": 1,
+   "station": "SGAT",
+   "issue_time": "2025-12-04T00:00Z",
+   "skill_sqrt_e": 0.4499,
+   "rmse_hm0_corrected": 0.1959,
+   "rmse_hm0_gfs": 0.3907,
+   "mean_measured_hm0": 1.1479
+  },
+  {
+   "file": "best_2_HKZWZ_20251104_00z.json",
+   "category": "best",
+   "rank": 2,
+   "station": "HKZWZ",
+   "issue_time": "2025-11-04T00:00Z",
+   "skill_sqrt_e": 0.4443,
+   "rmse_hm0_corrected": 0.09,
+   "rmse_hm0_gfs": 0.1864,
+   "mean_measured_hm0": 0.7485
+  },
+  {
+   "file": "best_3_HKZWZ_20251103_00z.json",
+   "category": "best",
+   "rank": 3,
+   "station": "HKZWZ",
+   "issue_time": "2025-11-03T00:00Z",
+   "skill_sqrt_e": 0.405,
+   "rmse_hm0_corrected": 0.118,
+   "rmse_hm0_gfs": 0.2407,
+   "mean_measured_hm0": 1.2032
+  },
+  {
+   "file": "best_4_HKZWZ_20260111_00z.json",
+   "category": "best",
+   "rank": 4,
+   "station": "HKZWZ",
+   "issue_time": "2026-01-11T00:00Z",
+   "skill_sqrt_e": 0.4042,
+   "rmse_hm0_corrected": 0.1559,
+   "rmse_hm0_gfs": 0.2908,
+   "mean_measured_hm0": 1.0228
+  },
+  {
+   "file": "best_5_SGAT_20251205_00z.json",
+   "category": "best",
+   "rank": 5,
+   "station": "SGAT",
+   "issue_time": "2025-12-05T00:00Z",
+   "skill_sqrt_e": 0.3945,
+   "rmse_hm0_corrected": 0.2657,
+   "rmse_hm0_gfs": 0.4094,
+   "mean_measured_hm0": 1.343
+  },
+  {
+   "file": "worst_1_HKZWZ_20251213_00z.json",
+   "category": "worst",
+   "rank": 1,
+   "station": "HKZWZ",
+   "issue_time": "2025-12-13T00:00Z",
+   "skill_sqrt_e": -0.3416,
+   "rmse_hm0_corrected": 0.2288,
+   "rmse_hm0_gfs": 0.1351,
+   "mean_measured_hm0": 1.0548
+  },
+  {
+   "file": "worst_2_SGAT_20260630_00z.json",
+   "category": "worst",
+   "rank": 2,
+   "station": "SGAT",
+   "issue_time": "2026-06-30T00:00Z",
+   "skill_sqrt_e": -0.2145,
+   "rmse_hm0_corrected": 0.2073,
+   "rmse_hm0_gfs": 0.1252,
+   "mean_measured_hm0": 0.7361
+  },
+  {
+   "file": "worst_3_A122_20251108_00z.json",
+   "category": "worst",
+   "rank": 3,
+   "station": "A122",
+   "issue_time": "2025-11-08T00:00Z",
+   "skill_sqrt_e": -0.2113,
+   "rmse_hm0_corrected": 0.3217,
+   "rmse_hm0_gfs": 0.2296,
+   "mean_measured_hm0": 1.1156
+  },
+  {
+   "file": "worst_4_HKZWZ_20260605_00z.json",
+   "category": "worst",
+   "rank": 4,
+   "station": "HKZWZ",
+   "issue_time": "2026-06-05T00:00Z",
+   "skill_sqrt_e": -0.2047,
+   "rmse_hm0_corrected": 0.4513,
+   "rmse_hm0_gfs": 0.3721,
+   "mean_measured_hm0": 1.2429
+  },
+  {
+   "file": "worst_5_SGAT_20261024_00z.json",
+   "category": "worst",
+   "rank": 5,
+   "station": "SGAT",
+   "issue_time": "2026-10-24T00:00Z",
+   "skill_sqrt_e": -0.1986,
+   "rmse_hm0_corrected": 0.9653,
+   "rmse_hm0_gfs": 0.8546,
+   "mean_measured_hm0": 3.7112
+  }
+ ]
+}
