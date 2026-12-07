@@ -3,7 +3,8 @@
 // ---------------------------------------------------------------
 
 // This file is shared by index.html (latest forecast) and examples.html.
-// Each page calls loadForecast(url) to show a forecast file.
+// Each page calls loadForecast(url, options) to show a forecast file.
+// options.hideTableModels: model keys (e.g. ["gfs"]) left out of the partition tables.
 
 const DEFAULT_STATION = "HKZ Windpark Zuid"; // station shown when a forecast opens
 
@@ -31,18 +32,19 @@ const BAND_COLORS = {
 };
 
 let forecast = null; // the whole JSON file, filled in after loading
+let hideTableModels = []; // models not shown in the partition tables (set by loadForecast)
 
 // 1. Load a forecast JSON file, then (re)build the page. Can be called again
 //    to switch to another file.
-async function loadForecast(url) {
+async function loadForecast(url, options = {}) {
+  hideTableModels = options.hideTableModels ?? [];
   try {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     forecast = await response.json();
   } catch (err) {
     document.getElementById("meta").textContent =
-      `Could not load ${url}: ${err.message}` +
-      " (open this page through a local web server, not by double-clicking the file)";
+      `Could not load ${url}: ${err.message}`;
     return;
   }
 
@@ -171,12 +173,33 @@ const MAX_PARTITIONS = 3;
 
 // The 3 rows shown for each partition, and how to format each value
 const PARTITION_ROWS = [
-  { key: "hs",  label: "Hs [m]",   format: v => v.toFixed(2) },
-  { key: "tp",  label: "Tp [s]",   format: v => v.toFixed(1) },
-  { key: "dir", label: "Dir [°]",  format: v => `${Math.round(v)} ${directionArrow(v)}` },
+  { key: "hs",  label: "Height",    unit: "m", format: v => v.toFixed(2) },
+  { key: "tp",  label: "Period",    unit: "s", format: v => v.toFixed(1) },
+  { key: "dir", label: "Direction", unit: "°", format: v => `${Math.round(v)} ${directionArrow(v)}` },
 ];
 
-// Small arrow showing where the waves travel to.
+// The 2 rows shown for the local wind. "dir" is also "coming from".
+const WIND_ROWS = [
+  { key: "speed", label: "Speed",     unit: "m/s", format: v => v.toFixed(1) },
+  { key: "dir",   label: "Direction", unit: "°",   format: v => `${Math.round(v)} ${directionArrow(v)}` },
+];
+
+// The label columns at the left can be folded (the default) to a narrow strip (short group
+// name + unit only). The state is kept when switching station or file.
+let labelsFolded = true;
+
+// A label cell holds a full and a short text; CSS shows one of them
+function labelCell(className, full, short, rowspan = 1) {
+  const span = rowspan > 1 ? ` rowspan="${rowspan}"` : "";
+  return `<th class="sticky ${className}"${span}>` +
+         `<span class="label-full">${full}</span><span class="label-short">${short}</span></th>`;
+}
+
+function rowLabelCell(row) {
+  return labelCell("col2", `${row.label} [${row.unit}]`, `[${row.unit}]`);
+}
+
+// Small arrow showing where the waves (or wind) travel to.
 // "dir" is the direction waves come FROM, so the arrow points dir + 180°.
 // The SVG arrow points up (north) by default and is rotated clockwise.
 function directionArrow(dirFrom) {
@@ -187,14 +210,21 @@ function directionArrow(dirFrom) {
 
 function drawPartitionTables(station) {
   // Both tables go in ONE scroll container, so one scrollbar moves both
-  let html = `<div class="table-scroll">`;
+  let html = `<div class="table-scroll${labelsFolded ? " labels-folded" : ""}">`;
 
-  for (const [modelKey, model] of modelsIn(station)) {
-    html += `<h3 class="model-title" style="color:${model.color}">${model.label}</h3>`;
+  const tableModels = modelsIn(station).filter(([modelKey]) => !hideTableModels.includes(modelKey));
+  for (const [modelKey, model] of tableModels) {
+    // Model title only when there is more than one table to tell apart
+    if (tableModels.length > 1) {
+      html += `<h3 class="model-title" style="color:${model.color}">${model.label}</h3>`;
+    }
     html += `<table class="partition-table">`;
 
     // Header row: one column per timestep
-    html += `<thead><tr><th class="sticky col1"></th><th class="sticky col2"></th>`;
+    // The top-left cell holds the button that folds/unfolds the label columns
+    html += `<thead><tr><th class="sticky col1"><button class="fold-labels" type="button" ` +
+            `title="Fold/unfold the labels">${labelsFolded ? "»" : "«"}</button></th>` +
+            `<th class="sticky col2"></th>`;
     station.forecast.forEach((step, stepIndex) => {
       html += `<th class="time-cell" data-step="${stepIndex}">${formatColumnTime(step.valid_time)}` +
               `<br><span class="lead">+${step.lead_hours}h</span></th>`;
@@ -207,9 +237,9 @@ function drawPartitionTables(station) {
         const firstRow = rowIndex === 0;
         html += `<tr class="${firstRow ? "partition-start" : ""}">`;
         if (firstRow) {
-          html += `<th class="sticky col1" rowspan="${PARTITION_ROWS.length}">Partition ${i + 1}</th>`;
+          html += labelCell("col1", `Swell ${i + 1}`, `S${i + 1}`, PARTITION_ROWS.length);
         }
-        html += `<th class="sticky col2">${row.label}</th>`;
+        html += rowLabelCell(row);
 
         for (const step of station.forecast) {
           const partition = step[modelKey]?.partitions?.[i];
@@ -220,11 +250,38 @@ function drawPartitionTables(station) {
       });
     }
 
+    // 2 rows with the local wind (same for every model, stored per timestep)
+    WIND_ROWS.forEach((row, rowIndex) => {
+      const firstRow = rowIndex === 0;
+      html += `<tr class="${firstRow ? "partition-start" : ""}">`;
+      if (firstRow) {
+        html += labelCell("col1", "Wind", "W", WIND_ROWS.length);
+      }
+      html += rowLabelCell(row);
+
+      for (const step of station.forecast) {
+        const value = step.wind?.[row.key];
+        html += `<td>${value == null ? "-" : row.format(value)}</td>`;
+      }
+      html += `</tr>`;
+    });
+
     html += `</tbody></table>`;
   }
   html += `</div>`;
 
   document.getElementById("partition-tables").innerHTML = html;
+
+  // Fold/unfold the label columns of all tables at once (keeps them aligned)
+  document.querySelectorAll("#partition-tables .fold-labels").forEach(button => {
+    button.addEventListener("click", () => {
+      labelsFolded = !labelsFolded;
+      document.querySelector("#partition-tables .table-scroll")
+        .classList.toggle("labels-folded", labelsFolded);
+      document.querySelectorAll("#partition-tables .fold-labels")
+        .forEach(b => b.textContent = labelsFolded ? "»" : "«");
+    });
+  });
 
   // Hovering a time header shows the energy spectrum of that timestep
   document.querySelectorAll("#partition-tables th.time-cell").forEach(cell => {

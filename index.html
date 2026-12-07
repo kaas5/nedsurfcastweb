@@ -32,8 +32,6 @@
     </section>
 
     <section>
-      <h2>Wave partitions</h2>
-      <p class="hint">Times in UTC. Dir is the direction waves come from. "-" means no partition at that timestep. Scroll sideways for later times.</p>
       <div id="partition-tables"></div>
     </section>
 
@@ -50,7 +48,7 @@
 
   <script src="app.js"></script>
   <script>
-    loadForecast("data/forecast_latest.json");
+    loadForecast("https://raw.githubusercontent.com/kaas5/nedsurfcast/main/forecasts/forecast_latest.json", { hideTableModels: ["gfs"] });
   </script>
 </body>
 </html>

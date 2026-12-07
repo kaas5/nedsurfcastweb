@@ -126,6 +126,55 @@ section h2 {
   border-right: 1px solid #dde3ea;
 }
 
+/* ---- Foldable label columns ---- */
+.partition-table .label-short {
+  display: none;
+}
+
+.labels-folded .partition-table .label-full {
+  display: none;
+}
+
+.labels-folded .partition-table .label-short {
+  display: inline;
+}
+
+.labels-folded .partition-table .sticky {
+  padding-left: 0.2rem;
+  padding-right: 0.2rem;
+}
+
+/* Same left padding as unfolded, so the fold button does not move */
+.labels-folded .partition-table .col1 {
+  padding-left: 0.5rem;
+}
+
+.labels-folded .partition-table .col1 {
+  min-width: 1rem;
+  width: 1rem;
+  padding-right: 0.1rem;
+}
+
+.labels-folded .partition-table .col2 {
+  left: 1.6rem;              /* col1 width + its padding (0.5 + 1 + 0.1) */
+  min-width: 0;
+  width: auto;
+}
+
+.fold-labels {
+  border: 1px solid #c9d3dd;
+  background: white;
+  border-radius: 4px;
+  padding: 0 0.2rem;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.fold-labels:hover {
+  background: #dbe9f2;
+}
+
 /* ---- Station map ---- */
 #map {
   width: 100%;
