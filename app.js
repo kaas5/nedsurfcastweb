@@ -175,13 +175,13 @@ const MAX_PARTITIONS = 3;
 const PARTITION_ROWS = [
   { key: "hs",  label: "Height",    unit: "m", format: v => v.toFixed(2) },
   { key: "tp",  label: "Period",    unit: "s", format: v => v.toFixed(1) },
-  { key: "dir", label: "Direction", unit: "°", format: v => `${Math.round(v)} ${directionArrow(v)}` },
+  { key: "dir", label: "Direction", unit: "°", format: v => directionArrow(v) },
 ];
 
 // The 2 rows shown for the local wind. "dir" is also "coming from".
 const WIND_ROWS = [
   { key: "speed", label: "Speed",     unit: "m/s", format: v => v.toFixed(1) },
-  { key: "dir",   label: "Direction", unit: "°",   format: v => `${Math.round(v)} ${directionArrow(v)}` },
+  { key: "dir",   label: "Direction", unit: "°",   format: v => directionArrow(v) },
 ];
 
 // The label columns at the left can be folded (the default) to a narrow strip (short group
@@ -205,7 +205,31 @@ function rowLabelCell(row) {
 function directionArrow(dirFrom) {
   const towards = (dirFrom + 180) % 360;
   return `<svg class="dir-arrow" viewBox="0 0 10 10" style="transform: rotate(${towards}deg)" ` +
-         `aria-label="towards ${Math.round(towards)}°"><path d="M5 0 L9 9 L5 7 L1 9 Z"/></svg>`;
+         `role="img" aria-label="from ${Math.round(dirFrom)}°">` +
+         `<title>from ${Math.round(dirFrom)}°</title><path d="M5 0 L7.8 10 L5 7.8 L2.2 10 Z"/></svg>`;
+}
+
+// Every other (UTC) day gets a tinted background, so day blocks stand out.
+// Based on the day number since 1970, so a day keeps its tint across stations.
+function dayClass(step) {
+  const d = new Date(step.valid_time.replace("Z", ":00Z"));
+  const dayNumber = Math.floor(d.getTime() / 86400000);
+  return dayNumber % 2 === 1 ? "day-odd" : "day-even";
+}
+
+// Group consecutive timesteps that fall on the same (UTC) day
+function dayBlocks(steps) {
+  const blocks = [];
+  for (const step of steps) {
+    const day = step.valid_time.slice(0, 10); // "2026-12-07"
+    const last = blocks[blocks.length - 1];
+    if (last && last.day === day) {
+      last.count++;
+    } else {
+      blocks.push({ day, firstStep: step, count: 1 });
+    }
+  }
+  return blocks;
 }
 
 function drawPartitionTables(station) {
@@ -220,14 +244,22 @@ function drawPartitionTables(station) {
     }
     html += `<table class="partition-table">`;
 
-    // Header row: one column per timestep
-    // The top-left cell holds the button that folds/unfolds the label columns
-    html += `<thead><tr><th class="sticky col1"><button class="fold-labels" type="button" ` +
+    // Header row 1: one label per day, spanning that day's columns.
+    // The top-left cell holds the button that folds/unfolds the label columns.
+    html += `<thead><tr><th class="sticky col1" rowspan="2"><button class="fold-labels" type="button" ` +
             `title="Fold/unfold the labels">${labelsFolded ? "»" : "«"}</button></th>` +
-            `<th class="sticky col2"></th>`;
+            `<th class="sticky col2" rowspan="2"></th>`;
+    for (const block of dayBlocks(station.forecast)) {
+      // A day with a single column is too narrow for the full name
+      const name = formatDayName(block.firstStep.valid_time, block.count > 1 ? "long" : "short");
+      html += `<th class="day-label ${dayClass(block.firstStep)}" colspan="${block.count}">${name}</th>`;
+    }
+    html += `</tr>`;
+
+    // Header row 2: the time of each timestep
+    html += `<tr>`;
     station.forecast.forEach((step, stepIndex) => {
-      html += `<th class="time-cell" data-step="${stepIndex}">${formatColumnTime(step.valid_time)}` +
-              `<br><span class="lead">+${step.lead_hours}h</span></th>`;
+      html += `<th class="time-cell ${dayClass(step)}" data-step="${stepIndex}">${formatColumnTime(step.valid_time)}</th>`;
     });
     html += `</tr></thead><tbody>`;
 
@@ -244,7 +276,7 @@ function drawPartitionTables(station) {
         for (const step of station.forecast) {
           const partition = step[modelKey]?.partitions?.[i];
           const value = partition?.[row.key];
-          html += `<td>${value == null ? "-" : row.format(value)}</td>`;
+          html += `<td class="${dayClass(step)}">${value == null ? "-" : row.format(value)}</td>`;
         }
         html += `</tr>`;
       });
@@ -261,7 +293,7 @@ function drawPartitionTables(station) {
 
       for (const step of station.forecast) {
         const value = step.wind?.[row.key];
-        html += `<td>${value == null ? "-" : row.format(value)}</td>`;
+        html += `<td class="${dayClass(step)}">${value == null ? "-" : row.format(value)}</td>`;
       }
       html += `</tr>`;
     });
@@ -339,13 +371,18 @@ function hideSpectrumPopup() {
   document.getElementById("spectrum-popup").hidden = true;
 }
 
-// "2026-11-25T03:00Z" -> "Wed 25 03:00"
+// "2026-11-25T03:00Z" -> "03:00"
 function formatColumnTime(isoString) {
   const d = new Date(isoString.replace("Z", ":00Z"));
   if (isNaN(d)) return isoString;
-  const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
-  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
-  return `${day}<br>${time}`;
+  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+}
+
+// "2026-11-25T03:00Z" -> "Wednesday" (or "Wed" with style "short")
+function formatDayName(isoString, style = "long") {
+  const d = new Date(isoString.replace("Z", ":00Z"));
+  if (isNaN(d)) return isoString;
+  return d.toLocaleDateString("en-GB", { weekday: style, timeZone: "UTC" });
 }
 
 // Shared chart layout

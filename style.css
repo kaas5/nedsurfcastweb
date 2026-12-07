@@ -94,11 +94,6 @@ section h2 {
   font-weight: 600;
 }
 
-.partition-table .lead {
-  font-weight: 400;
-  color: #5a6b7b;
-}
-
 .partition-table tr.partition-start > * {
   border-top: 2px solid #c9d3dd;
 }
@@ -208,9 +203,9 @@ section h2 {
 
 /* ---- Direction arrow in the partition table ---- */
 .dir-arrow {
-  width: 0.8em;
-  height: 0.8em;
-  vertical-align: -0.1em;
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
   fill: currentColor;
 }
 
@@ -225,9 +220,25 @@ section h2 {
 
 /* Give every timestep column the same width so both tables line up */
 .partition-table td,
-.partition-table thead th:not(.sticky) {
-  width: 4.5rem;
-  min-width: 4.5rem;
+.partition-table thead th.time-cell {
+  width: 2.6rem;
+  min-width: 2.6rem;
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+}
+
+/* ---- Alternating day blocks ---- */
+.partition-table th.day-label {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.partition-table td.day-odd {
+  background: #eef4f9;
+}
+
+.partition-table thead th.day-odd {
+  background: #dfe8f0;
 }
 
 /* ---- Energy spectrum popup ---- */
@@ -236,7 +247,7 @@ section h2 {
 }
 
 .partition-table th.time-cell:hover {
-  background: #dbe9f2;
+  background: #c3d9e8;
 }
 
 #spectrum-popup {
